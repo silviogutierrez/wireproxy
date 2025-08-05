@@ -4,8 +4,10 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"net"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/go-ini/ini"
@@ -49,12 +51,14 @@ type TCPServerTunnelConfig struct {
 
 type Socks5Config struct {
 	BindAddress string
+	NetworkType string // "tcp" or "unix"
 	Username    string
 	Password    string
 }
 
 type HTTPConfig struct {
 	BindAddress string
+	NetworkType string // "tcp" or "unix"
 	Username    string
 	Password    string
 }
@@ -406,7 +410,19 @@ func parseSocks5Config(section *ini.Section) (RoutineSpawner, error) {
 	if err != nil {
 		return nil, err
 	}
-	config.BindAddress = bindAddress
+
+	// Check for unix socket prefix
+	if strings.HasPrefix(bindAddress, "unix://") {
+		config.NetworkType = "unix"
+		config.BindAddress = strings.TrimPrefix(bindAddress, "unix://")
+		// Validate socket path
+		if err := validateSocketPath(config.BindAddress); err != nil {
+			return nil, err
+		}
+	} else {
+		config.NetworkType = "tcp"
+		config.BindAddress = bindAddress
+	}
 
 	username, _ := parseString(section, "Username")
 	config.Username = username
@@ -424,7 +440,19 @@ func parseHTTPConfig(section *ini.Section) (RoutineSpawner, error) {
 	if err != nil {
 		return nil, err
 	}
-	config.BindAddress = bindAddress
+
+	// Check for unix socket prefix
+	if strings.HasPrefix(bindAddress, "unix://") {
+		config.NetworkType = "unix"
+		config.BindAddress = strings.TrimPrefix(bindAddress, "unix://")
+		// Validate socket path
+		if err := validateSocketPath(config.BindAddress); err != nil {
+			return nil, err
+		}
+	} else {
+		config.NetworkType = "tcp"
+		config.BindAddress = bindAddress
+	}
 
 	username, _ := parseString(section, "Username")
 	config.Username = username
@@ -523,4 +551,19 @@ func ParseConfig(path string) (*Configuration, error) {
 		Device:   device,
 		Routines: routinesSpawners,
 	}, nil
+}
+
+// validateSocketPath validates a Unix socket path
+func validateSocketPath(path string) error {
+	if path == "" {
+		return fmt.Errorf("unix socket path cannot be empty")
+	}
+	
+	// Ensure parent directory exists or can be created
+	dir := filepath.Dir(path)
+	if err := os.MkdirAll(dir, 0755); err != nil {
+		return fmt.Errorf("cannot create directory for socket %s: %w", dir, err)
+	}
+	
+	return nil
 }

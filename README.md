@@ -136,6 +136,8 @@ Target = ssh.myserver.net:22
 # Socks5 creates a socks5 proxy on your LAN, and all traffic would be routed via wireguard.
 [Socks5]
 BindAddress = 127.0.0.1:25344
+# Alternatively, bind to a Unix socket:
+# BindAddress = unix:///tmp/wireproxy.sock
 
 # Socks5 authentication parameters, specifying username and password enables
 # proxy authentication.
@@ -146,6 +148,8 @@ BindAddress = 127.0.0.1:25344
 # http creates a http proxy on your LAN, and all traffic would be routed via wireguard.
 [http]
 BindAddress = 127.0.0.1:25345
+# Alternatively, bind to a Unix socket:
+# BindAddress = unix:///tmp/wireproxy-http.sock
 
 # HTTP authentication parameters, specifying username and password enables
 # proxy authentication.

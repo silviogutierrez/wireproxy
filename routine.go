@@ -158,7 +158,27 @@ func (config *Socks5Config) SpawnRoutine(vt *VirtualTun) {
 
 	server := socks5.NewServer(options...)
 
-	if err := server.ListenAndServe("tcp", config.BindAddress); err != nil {
+	networkType := config.NetworkType
+	bindAddr := config.BindAddress
+
+	// Handle Unix socket setup
+	if networkType == "unix" {
+		// Remove existing socket file if it exists
+		if err := os.Remove(bindAddr); err != nil && !os.IsNotExist(err) {
+			log.Printf("Warning: failed to remove existing socket %s: %v", bindAddr, err)
+		}
+		
+		// Set up cleanup on exit
+		defer func() {
+			if err := os.Remove(bindAddr); err != nil && !os.IsNotExist(err) {
+				log.Printf("Warning: failed to cleanup socket %s: %v", bindAddr, err)
+			}
+		}()
+	}
+	
+	log.Printf("Starting SOCKS5 server on %s://%s", networkType, bindAddr)
+
+	if err := server.ListenAndServe(networkType, bindAddr); err != nil {
 		log.Fatal(err)
 	}
 }
@@ -174,7 +194,27 @@ func (config *HTTPConfig) SpawnRoutine(vt *VirtualTun) {
 		server.authRequired = true
 	}
 
-	if err := server.ListenAndServe("tcp", config.BindAddress); err != nil {
+	networkType := config.NetworkType
+	bindAddr := config.BindAddress
+
+	// Handle Unix socket setup for HTTP
+	if networkType == "unix" {
+		// Remove existing socket file if it exists
+		if err := os.Remove(bindAddr); err != nil && !os.IsNotExist(err) {
+			log.Printf("Warning: failed to remove existing socket %s: %v", bindAddr, err)
+		}
+		
+		// Set up cleanup on exit
+		defer func() {
+			if err := os.Remove(bindAddr); err != nil && !os.IsNotExist(err) {
+				log.Printf("Warning: failed to cleanup socket %s: %v", bindAddr, err)
+			}
+		}()
+	}
+	
+	log.Printf("Starting HTTP server on %s://%s", networkType, bindAddr)
+
+	if err := server.ListenAndServe(networkType, bindAddr); err != nil {
 		log.Fatal(err)
 	}
 }
